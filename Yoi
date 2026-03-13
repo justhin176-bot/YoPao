@@ -1,0 +1,125 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+
+-- gui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+screenGui.ResetOnSpawn = false -- Agar GUI tidak hilang saat mati
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 180, 0, 35)
+button.Position = UDim2.new(0.4, 0, 0.4, 0)
+button.Text = "Freeze skill|DYTON_txt"
+button.BackgroundColor3 = Color3.fromRGB(0, 190, 255) -- Warna Biru Es
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.Font = Enum.Font.SourceSansBold
+button.BorderSizePixel = 2
+button.Parent = screenGui
+
+-- Drag Function
+local dragging
+local dragInput
+local dragStart
+local startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    button.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = button.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+button.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        update(input)
+    end
+end)
+
+-- Fungsi Visual & Logic Freeze
+local originalMaterials = {}
+local originalColors = {}
+
+local function applyIceEffect(char, state)
+    for _, part in pairs(char:GetDescendants()) do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            if state then
+                originalMaterials[part] = part.Material
+                originalColors[part] = part.Color
+                part.Material = Enum.Material.Ice
+                part.Color = Color3.fromRGB(150, 230, 255)
+            else
+                if originalMaterials[part] then
+                    part.Material = originalMaterials[part]
+                    part.Color = originalColors[part]
+                end
+            end
+        end
+    end
+end
+
+-- Toggle Freeze
+local isFrozen = false
+button.MouseButton1Click:Connect(function()
+    local char = player.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+
+    if isFrozen then
+        -- UNFREEZE
+        if hrp then hrp.Anchored = false end
+        if hum then 
+            hum.PlatformStand = false
+            -- Menghentikan Anti-Die
+            hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) 
+        end
+        applyIceEffect(char, false)
+        
+        button.Text = "Freeze skill|DYTON_txt"
+        button.BackgroundColor3 = Color3.fromRGB(0, 190, 255)
+    else
+        -- FREEZE
+        if hrp then hrp.Anchored = true end
+        
+        if hum then 
+            -- Berhenti total di layar orang lain (No Animation)
+            hum.PlatformStand = true 
+            for _, anim in pairs(hum:GetPlayingAnimationTracks()) do
+                anim:Stop()
+            end
+            
+            -- ANTI-DIE (Kebal)
+            -- Mematikan state mati agar HP 0 tidak membuat karakter hancur di client
+            hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) 
+        end
+        
+        applyIceEffect(char, true)
+        
+        button.Text = "stop freezing skill"
+        button.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+    end
+    isFrozen = not isFrozen
+end)
